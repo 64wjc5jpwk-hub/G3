@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>爸爸生日快乐！🎉 (CSS 动画保障版)</title>
+    
+    <style>
+        /* 基础样式 */
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            font-family: 'Inter', sans-serif; 
+            background-color: #0d0d1a;
+            color: #ffffff;
+            touch-action: manipulation;
+            perspective: 1000px; /* 启用 3D 视角 */
+        }
+
+        /* 交互提示和祝福语 */
+        #interaction-prompt, #message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            background-color: rgba(13, 13, 26, 0.8);
+            box-shadow: 0 0 20px rgba(255, 105, 180, 0.7);
+            text-align: center;
+            color: white;
+            transition: opacity 1s;
+            pointer-events: none;
+            z-index: 20;
+        }
+        #message-box { opacity: 0; }
+        .main-title { font-size: 2.5rem; font-weight: 800; color: #ff69b4; }
+
+        /* CSS 动画容器 */
+        #particle-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 1s;
+        }
+
+        /* 粒子样式 */
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background-color: #ff69b4;
+            transition: background-color 0.5s;
+        }
+        
+        /* 爆炸动画 */
+        @keyframes explode-animation {
+            0% { opacity: 1; }
+            100% { 
+                transform: translate3d(var(--tx), var(--ty), var(--tz)) scale(0); 
+                opacity: 0; 
+            }
+        }
+        
+        .exploding {
+            animation: explode-animation 1.5s cubic-bezier(0.1, 1, 0.5, 1) forwards;
+        }
+    </style>
+</head>
+<body onclick="handleInteraction()">
+
+    <!-- 粒子容器 (用于 3D 转换) -->
+    <div id="particle-container">
+        <!-- 粒子将由 JavaScript 创建 -->
+    </div>
+
+    <!-- 交互提示 -->
+    <div id="interaction-prompt">
+        点击或触摸屏幕来“吹灭蜡烛”...
+    </div>
+
+    <!-- 最终祝福语 (取消了卡片内容) -->
+    <div id="message-box">
+        <h1 class="main-title">爸爸生日快乐！</h1>
+        <p class="text-lg">愿您的每一天都充满阳光和喜悦！</p>
+    </div>
+
+    <script>
+        // ----------------------------------------------------
+        // I. 全局配置与变量
+        // ----------------------------------------------------
+        const NUM_PARTICLES = 1000;
+        const CONTAINER = document.getElementById('particle-container');
+        const MESSAGE_BOX = document.getElementById('message-box');
+        const PROMPT = document.getElementById('interaction-prompt');
+
+        // *** 核心修复: 缩放因子 ***
+        // 1单位抽象坐标 = 10像素 (确保粒子位于屏幕中心区域)
+        const WORLD_SCALE = 10; 
+
+        let particles = [];
+        let currentState = 'CAKE';
+        let animationFrameId = null;
+
+        // ----------------------------------------------------
+        // II. 几何体生成函数 (计算 3D 坐标并存储)
+        // ----------------------------------------------------
+
+        // 模拟蛋糕形状的 3D 坐标
+        function generateCakePositions() {
+            const tiers = 3;
+            const baseRadius = 10; // 抽象单位
+            const tierHeight = 2.5; 
+            
+            let positions = [];
+
+            for (let i = 0; i < NUM_PARTICLES; i++) {
+                const tier = Math.floor(Math.random() * tiers);
+                const radius = baseRadius - tier * 2;
+                
+                const angle = 2 * Math.PI * Math.random();
+                const r = radius * Math.sqrt(Math.random()); 
+                const yOffset = -tiers * tierHeight / 2 + tier * tierHeight;
+                
+                const x = r * Math.cos(angle);
+                const y = yOffset + Math.random() * tierHeight;
+                const z = r * Math.sin(angle);
+                
+                positions.push({ x: x, y: y, z: z, color: '#ff69b4' });
+            }
+            return positions;
+        }
+
+        // 模拟文字 '爸爸生日快乐' 的 3D 坐标
+        function generateTextPositions() {
+            let positions = [];
+            const width = 15, height = 5;
+            
+            for (let i = 0; i < NUM_PARTICLES; i++) {
+                const x = (Math.random() - 0.5) * width;
+                const y = (Math.random() - 0.5) * height; 
+                const z = (Math.random() - 0.5) * 0.1;
+                
+                positions.push({ x: x, y: y, z: z, color: '#ffff00' });
+            }
+            return positions;
+        }
+
+        // ----------------------------------------------------
+        // III. 渲染和动画
+        // ----------------------------------------------------
+        
+        function createParticles() {
+            // 取消旧的动画帧
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+
+            CONTAINER.innerHTML = ''; // 清空旧粒子
+            particles = []; // 重置粒子数组
+
+            const initialPositions = generateCakePositions();
+            
+            initialPositions.forEach(pos => {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.backgroundColor = pos.color;
+                
+                // 应用 WORLD_SCALE
+                p.style.transform = `translate3d(${pos.x * WORLD_SCALE}px, ${pos.y * WORLD_SCALE}px, ${pos.z * WORLD_SCALE}px)`;
+                
+                particles.push({ element: p, x: pos.x, y: pos.y, z: pos.z });
+                CONTAINER.appendChild(p);
+            });
+        }
+        
+        let rotationAngle = 0;
+
+        function renderScene() {
+            rotationAngle += 0.005; // 旋转速度
+
+            if (currentState === 'CAKE') {
+                 // 绕 Y 轴旋转
+                CONTAINER.style.transform = `rotateY(${rotationAngle}rad)`;
+            } else if (currentState === 'TEXT') {
+                // 文本模式固定视角
+                 CONTAINER.style.transform = `rotateY(0deg)`;
+            }
+
+            // 只有在非爆炸状态下才持续更新
+            if (currentState === 'CAKE' || currentState === 'TEXT') {
+                animationFrameId = requestAnimationFrame(renderScene);
+            }
+        }
+
+        // ----------------------------------------------------
+        // IV. 交互逻辑
+        // ----------------------------------------------------
+
+        function handleInteraction() {
+            if (currentState === 'EXPLODE') return;
+
+            if (currentState === 'CAKE') {
+                // 状态 0: 蛋糕 -> 爆炸
+                currentState = 'EXPLODE';
+                
+                // 取消旋转动画
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                }
+
+                PROMPT.style.opacity = 0;
+                
+                // 1. 启动爆炸动画
+                particles.forEach(p => {
+                    // 模拟 3D 爆炸速度和方向
+                    const speed = 100 + Math.random() * 200;
+                    const angle = Math.random() * 2 * Math.PI;
+                    
+                    const vx = (p.x + Math.cos(angle)) * 20; // 初始速度基于位置+随机
+                    const vy = 50 + Math.random() * 100;
+                    const vz = (p.z + Math.sin(angle)) * 20;
+                    
+                    // 设置 CSS 变量 (使用 px)
+                    p.element.style.setProperty('--tx', `${vx}px`);
+                    p.element.style.setProperty('--ty', `${-vy}px`); 
+                    p.element.style.setProperty('--tz', `${vz}px`);
+                    p.element.classList.add('exploding');
+                    p.element.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 70%)`;
+                });
+                
+
+                // 2. 延迟切换到最终文字形态
+                setTimeout(() => {
+                    // 清理爆炸动画
+                    particles.forEach(p => p.element.classList.remove('exploding'));
+
+                    currentState = 'TEXT';
+                    
+                    // 切换粒子到文字位置
+                    const textPositions = generateTextPositions();
+                    particles.forEach((p, index) => {
+                        const pos = textPositions[index % textPositions.length];
+                        p.element.style.transform = `translate3d(${pos.x * WORLD_SCALE}px, ${pos.y * WORLD_SCALE}px, ${pos.z * WORLD_SCALE}px)`;
+                        p.element.style.backgroundColor = '#ffff00';
+                    });
+
+                    MESSAGE_BOX.style.opacity = 1;
+                    renderScene(); // 启动文本模式的固定渲染
+                }, 1800); 
+                
+            } else if (currentState === 'TEXT') {
+                // 文字状态 -> 蛋糕
+                MESSAGE_BOX.style.opacity = 0;
+                createParticles(); // 重新创建粒子回到蛋糕形态
+                currentState = 'CAKE';
+                PROMPT.style.opacity = 1;
+                renderScene();
+            }
+        }
+
+        // ----------------------------------------------------
+        // V. 启动
+        // ----------------------------------------------------
+        
+        window.onload = () => {
+            // 确保容器居中
+            const W = window.innerWidth;
+            const H = window.innerHeight;
+            CONTAINER.style.transform = `translate3d(${W / 2}px, ${H / 2}px, 0)`;
+
+            createParticles();
+            renderScene();
+        };
+    </script>
+</body>
+</html>
+
